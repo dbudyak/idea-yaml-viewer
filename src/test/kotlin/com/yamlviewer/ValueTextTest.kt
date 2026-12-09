@@ -50,29 +50,53 @@ class ValueTextTest {
         assertEquals("x".repeat(9) + "…", ValueText.fitToWidth(big, 100, tenPx))
     }
 
+    private val wide = Int.MAX_VALUE
+
     @Test
     fun `tooltipHtml escapes html`() {
-        val html = ValueText.tooltipHtml("<b>a & \"b\"</b>", null)
-        assertTrue(html, html.contains("&lt;b&gt;a &amp; &quot;b&quot;&lt;/b&gt;"))
+        val html = ValueText.tooltipHtml("<b>a & \"b\"</b>", wide, tenPx)
+        assertTrue(html, html.contains("&lt;b&gt;a&nbsp;&amp;&nbsp;&quot;b&quot;&lt;/b&gt;"))
         assertFalse(html, html.contains("<b>"))
     }
 
     @Test
     fun `tooltipHtml keeps line breaks`() {
-        val html = ValueText.tooltipHtml("a\r\nb\n", null)
-        assertTrue(html, html.contains("a<br>b</body>"))
+        val html = ValueText.tooltipHtml("a\r\nb\n", wide, tenPx)
+        assertEquals("<html><body>a<br>b</body></html>", html)
     }
 
     @Test
-    fun `tooltipHtml width style only when wrapping`() {
-        assertTrue(ValueText.tooltipHtml("a", 600).contains("width: 600px"))
-        assertFalse(ValueText.tooltipHtml("a", null).contains("width"))
+    fun `tooltipHtml keeps indentation`() {
+        val html = ValueText.tooltipHtml("list:\n  - item", wide, tenPx)
+        assertTrue(html, html.contains("list:<br>&nbsp;&nbsp;-&nbsp;item"))
+    }
+
+    @Test
+    fun `tooltipHtml wraps words at max width`() {
+        // 10 px per char, 50 px per line: "aaa bbb ccc" -> "aaa", "bbb", "ccc"
+        assertEquals("<html><body>aaa<br>bbb<br>ccc</body></html>", ValueText.tooltipHtml("aaa bbb ccc", 50, tenPx))
+    }
+
+    @Test
+    fun `tooltipHtml breaks long unbroken run by characters`() {
+        assertEquals("<html><body>xxxx<br>xxxx<br>xx</body></html>", ValueText.tooltipHtml("x".repeat(10), 40, tenPx))
+    }
+
+    @Test
+    fun `tooltipHtml does not split surrogate pair when breaking`() {
+        // "ab😀cd" at 30 px: "ab" (pair would not fit after it), "😀c", "d"
+        assertEquals("<html><body>ab<br>\uD83D\uDE00c<br>d</body></html>", ValueText.tooltipHtml("ab\uD83D\uDE00cd", 30, tenPx))
+    }
+
+    @Test
+    fun `tooltipHtml leaves lines that fit untouched`() {
+        assertEquals("<html><body>abc&nbsp;def</body></html>", ValueText.tooltipHtml("abc def", 70, tenPx))
     }
 
     @Test
     fun `tooltipHtml caps huge values`() {
-        val html = ValueText.tooltipHtml("x".repeat(5000 + 1234), null)
-        assertTrue(html.contains("x".repeat(5000) + "… (1234 more characters)"))
+        val html = ValueText.tooltipHtml("x".repeat(5000 + 1234), wide, tenPx)
+        assertTrue(html.contains("x".repeat(5000) + "…&nbsp;(1234&nbsp;more&nbsp;characters)"))
         assertFalse(html.contains("x".repeat(5001)))
     }
 }

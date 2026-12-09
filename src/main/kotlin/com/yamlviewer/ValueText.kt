@@ -18,32 +18,73 @@ object ValueText {
      */
     fun fitToWidth(text: String, maxWidth: Int, measure: (String) -> Int): String {
         if (maxWidth > 0 && measure(text) <= maxWidth) return text
-        // Binary search for the longest prefix length whose prefix + ellipsis fits.
-        var low = 0
-        var high = text.length - 1
-        while (low < high) {
-            val mid = (low + high + 1) / 2
-            if (measure(text.substring(0, mid) + ELLIPSIS) <= maxWidth) low = mid else high = mid - 1
-        }
-        var length = low
-        if (length > 0 && Character.isHighSurrogate(text[length - 1])) length--
-        return text.substring(0, length) + ELLIPSIS
+        return text.substring(0, longestPrefix(text, maxWidth, ELLIPSIS, measure)) + ELLIPSIS
     }
 
     /**
-     * HTML tooltip for [value]: capped at [MAX_TOOLTIP_CHARS], escaped, line breaks kept.
-     * Text wraps at [wrapWidthPx] when given.
+     * Length of the longest prefix of [text] that fits in [maxWidth] together with [suffix],
+     * never ending between the two halves of a surrogate pair. 0 when nothing fits.
      */
-    fun tooltipHtml(value: String, wrapWidthPx: Int?): String {
+    private fun longestPrefix(text: String, maxWidth: Int, suffix: String, measure: (String) -> Int): Int {
+        var low = 0
+        var high = text.length
+        while (low < high) {
+            val mid = (low + high + 1) / 2
+            if (measure(text.substring(0, mid) + suffix) <= maxWidth) low = mid else high = mid - 1
+        }
+        if (low > 0 && low < text.length && Character.isHighSurrogate(text[low - 1])) low--
+        return low
+    }
+
+    /**
+     * HTML tooltip for [value]: capped at [MAX_TOOLTIP_CHARS], line breaks kept, lines wrapped so none is
+     * wider than [maxLineWidth] according to [measure] (at spaces, or between characters inside long runs
+     * such as base64), escaped, spaces kept as non-breaking so indentation survives and HTML does not re-wrap.
+     */
+    fun tooltipHtml(value: String, maxLineWidth: Int, measure: (String) -> Int): String {
         val capped = if (value.length > MAX_TOOLTIP_CHARS) {
             val cut = if (Character.isHighSurrogate(value[MAX_TOOLTIP_CHARS - 1])) MAX_TOOLTIP_CHARS - 1 else MAX_TOOLTIP_CHARS
             value.substring(0, cut) + "$ELLIPSIS (${value.length - cut} more characters)"
         } else {
             value
         }
-        val body = escapeHtml(capped.trimEnd('\r', '\n')).replace(LINE_BREAK, "<br>")
-        val style = if (wrapWidthPx != null) " style=\"width: ${wrapWidthPx}px\"" else ""
-        return "<html><body$style>$body</body></html>"
+        val body = capped.trimEnd('\r', '\n')
+            .split(LINE_BREAK)
+            .flatMap { wrapLine(it, maxLineWidth, measure) }
+            .joinToString("<br>") { escapeHtml(it).replace(" ", "&nbsp;") }
+        return "<html><body>$body</body></html>"
+    }
+
+    private val TOKEN = Regex("\\s+|\\S+")
+
+    private fun wrapLine(line: String, maxWidth: Int, measure: (String) -> Int): List<String> {
+        if (measure(line) <= maxWidth) return listOf(line)
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (token in TOKEN.findAll(line).map { it.value }) {
+            if (measure(current + token) <= maxWidth) {
+                current += token
+                continue
+            }
+            if (token.isBlank()) {
+                // Break at the whitespace; it is not carried to the next line.
+                if (current.isNotEmpty()) lines += current
+                current = ""
+                continue
+            }
+            if (current.isNotEmpty()) lines += current.trimEnd()
+            var rest = token
+            while (measure(rest) > maxWidth) {
+                // At least one code point per line, even if it alone is wider than maxWidth.
+                val minimum = if (rest.length > 1 && Character.isHighSurrogate(rest[0])) 2 else 1
+                val length = maxOf(longestPrefix(rest, maxWidth, "", measure), minimum)
+                lines += rest.substring(0, length)
+                rest = rest.substring(length)
+            }
+            current = rest
+        }
+        if (current.isNotEmpty()) lines += current
+        return lines
     }
 
     private fun escapeHtml(text: String): String = buildString(text.length) {

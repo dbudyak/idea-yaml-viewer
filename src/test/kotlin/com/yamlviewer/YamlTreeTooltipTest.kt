@@ -71,6 +71,9 @@ class YamlTreeTooltipTest : BasePlatformTestCase() {
         return null
     }
 
+    /** Tooltip text with the HTML spacing and wrapping undone, for content assertions. */
+    private fun plain(html: String): String = html.replace("&nbsp;", " ").replace("<br>", " ")
+
     private fun tooltipAt(tree: YamlTree, p: Point): String? =
         tree.getToolTipText(MouseEvent(tree, MouseEvent.MOUSE_MOVED, 0L, 0, p.x, p.y, 0, false))
 
@@ -78,7 +81,7 @@ class YamlTreeTooltipTest : BasePlatformTestCase() {
         val tree = buildTree(300)
         val tip = tooltipAt(tree, valuePoint(tree, "description"))
         assertNotNull(tip)
-        assertTrue(tip!!, tip.contains("must be cut with an ellipsis."))
+        assertTrue(tip!!, plain(tip).contains("must be cut with an ellipsis."))
     }
 
     fun `test short value has no tooltip`() {
@@ -98,14 +101,14 @@ class YamlTreeTooltipTest : BasePlatformTestCase() {
         val tree = buildTree(120)
         val tip = tooltipAt(tree, valuePoint(tree, "summary"))
         assertNotNull(tip)
-        assertTrue(tip!!, tip.contains("&lt;b&gt;bold &amp; co&lt;/b&gt;"))
+        assertTrue(tip!!, plain(tip).contains("&lt;b&gt;bold &amp; co&lt;/b&gt;"))
     }
 
     fun `test multi-line scalar has tooltip even when it fits`() {
         val tree = buildTree(2000)
         val tip = tooltipAt(tree, valuePoint(tree, "notes"))
         assertNotNull(tip)
-        assertTrue(tip!!, tip.contains("first line<br>second line"))
+        assertTrue(tip!!, tip.contains("first&nbsp;line<br>second&nbsp;line"))
     }
 
     fun `test very narrow tree does not throw`() {

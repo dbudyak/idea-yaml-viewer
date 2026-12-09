@@ -20,7 +20,7 @@ import javax.swing.tree.TreeModel
 class YamlTree(model: TreeModel) : Tree(model) {
 
     companion object {
-        /** Tooltip text wraps at this width (unscaled px) when a line is longer. */
+        /** Tooltip lines are wrapped so none is wider than this (unscaled px), measured with the tree font. */
         const val TOOLTIP_WRAP_WIDTH = 600
     }
 
@@ -83,18 +83,14 @@ class YamlTree(model: TreeModel) : Tree(model) {
         var current: Component? = SwingUtilities.getDeepestComponentAt(component, event.x - bounds.x, event.y - bounds.y)
         while (current != null) {
             val full = (current as? JComponent)?.getClientProperty(YamlTreeCellRenderer.FULL_VALUE_KEY) as? String
-            if (full != null) return ValueText.tooltipHtml(full, wrapWidth(full))
+            if (full != null) {
+                val metrics = getFontMetrics(font)
+                return ValueText.tooltipHtml(full, JBUI.scale(TOOLTIP_WRAP_WIDTH)) { metrics.stringWidth(it) }
+            }
             if (current === component) break
             current = current.parent
         }
         return null
-    }
-
-    private fun wrapWidth(value: String): Int? {
-        val limit = JBUI.scale(TOOLTIP_WRAP_WIDTH)
-        val metrics = getFontMetrics(font)
-        val widest = value.take(ValueText.MAX_TOOLTIP_CHARS).lineSequence().maxOfOrNull { metrics.stringWidth(it) } ?: 0
-        return if (widest > limit) limit else null
     }
 
     private fun layoutRecursively(component: Component) {

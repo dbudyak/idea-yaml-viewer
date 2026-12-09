@@ -9,6 +9,7 @@ A navigable, human-readable tree/table view for any YAML file, rendered next to 
 - **Split editor** — raw YAML on the left, rendered tree view on the right, same as the built-in Markdown preview.
 - **Hybrid tree + table rendering** — nested mappings collapse into sections; mappings of scalars render as compact key/value/type tables.
 - **Type badges** — `string`, `int`, `float`, `bool`, `null` shown inline so you can spot bad values at a glance.
+- **Full values on hover** — long values are cut at the panel edge with `…`; multi-line values show `⏎` for line breaks. Hover to see the full text.
 - **Bidirectional sync** — click a node in the tree to jump to the line in the editor; move the caret in the editor and the tree selects the matching node.
 - **Search & filter** — `Cmd/Ctrl+F` focuses the filter; type to narrow the tree by key or value; `Escape` clears.
 - **Breadcrumb navigation** — the current selection's full path (e.g. `spec > template > containers > [0]`) shown above the tree, each segment clickable.
@@ -32,7 +33,7 @@ After restart, open any `.yaml` or `.yml` file — a "YAML Viewer" tab appears n
 
 ## Compatibility
 
-- IntelliJ IDEA 2024.1 (build 241) and newer — both Community and Ultimate.
+- IntelliJ IDEA 2024.1 (build 241) and newer, verified up to 2026.3 — Community, Ultimate and the unified IntelliJ IDEA distribution (2025.3+).
 - Requires the bundled YAML plugin (enabled by default).
 
 ## Build from source

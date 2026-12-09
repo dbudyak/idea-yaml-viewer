@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>io.github.dbudyak.yamlviewer</id>
     <name>YAML Viewer</name>
-    <version>0.1.2</version>
+    <version>0.2.0</version>
     <vendor email="dmitry.budyak@gmail.com" url="https://github.com/dbudyak/idea-yaml-viewer">Dima Budiak</vendor>
 
     <description><![CDATA[
@@ -16,6 +16,7 @@
             <li><b>Split editor</b> — raw YAML on the left, rendered tree view on the right</li>
             <li><b>Hybrid tree + table rendering</b> — nested sections collapse; leaf groups render as compact key/value/type tables</li>
             <li><b>Type badges</b> — string, int, float, bool, null shown inline at a glance</li>
+            <li><b>Full values on hover</b> — long values are cut at the panel edge; hover to see the full text</li>
             <li><b>Bidirectional sync</b> — click a node in the tree to jump to the line in the editor, and vice versa</li>
             <li><b>Search &amp; filter</b> — <kbd>Cmd/Ctrl+F</kbd> filters the tree by key or value; <kbd>Escape</kbd> clears</li>
             <li><b>Breadcrumb navigation</b> — see the full path to the selected node, click to jump to any ancestor</li>
@@ -28,6 +29,12 @@
     ]]></description>
 
     <change-notes><![CDATA[
+        <h3>0.2.0</h3>
+        <ul>
+            <li>Long values are cut at the panel width instead of after 60 characters</li>
+            <li>Hover a cut or multi-line value to see the full text, line breaks included</li>
+            <li>Verified on IntelliJ IDEA 2024.1 through 2026.3; build toolchain updated</li>
+        </ul>
         <h3>0.1.2</h3>
         <ul>
             <li>Removed the <code>until-build</code> upper bound so the plugin installs on all future IntelliJ IDEA versions without per-release bumps</li>

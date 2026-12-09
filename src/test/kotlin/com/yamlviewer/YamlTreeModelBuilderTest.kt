@@ -118,6 +118,17 @@ class YamlTreeModelBuilderTest : BasePlatformTestCase() {
         assertEquals("items[1]", secondItem.yamlPath)
     }
 
+    fun `test block scalar keeps line breaks`() {
+        val psiFile = myFixture.configureByFile("long-values.yaml")
+        val root = YamlTreeModelBuilder.build(psiFile)
+
+        val doc = root.getChildAt(0) as YamlViewerTreeNode
+        val notes = findChild(doc, "notes")
+        assertNotNull(notes)
+        assertEquals(YamlNodeType.SCALAR, notes!!.nodeType)
+        assertEquals("first line\nsecond line\n", notes.value)
+    }
+
     private fun findChild(parent: YamlViewerTreeNode, key: String): YamlViewerTreeNode? {
         for (i in 0 until parent.childCount) {
             val child = parent.getChildAt(i) as? YamlViewerTreeNode

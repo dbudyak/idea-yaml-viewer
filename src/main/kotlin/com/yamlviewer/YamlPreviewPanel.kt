@@ -7,7 +7,6 @@ import com.intellij.psi.PsiFile
 import com.intellij.ui.SearchTextField
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.Alarm
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
@@ -27,7 +26,7 @@ class YamlPreviewPanel(
     parentDisposable: Disposable,
 ) : JPanel(BorderLayout()), Disposable {
 
-    val tree: Tree
+    val tree: YamlTree
     var treeModel: YamlTreeModel
         private set
 
@@ -41,7 +40,7 @@ class YamlPreviewPanel(
         filterAlarm = Alarm(Alarm.ThreadToUse.SWING_THREAD, this)
 
         treeModel = YamlTreeModel(psiFile)
-        tree = Tree(treeModel).apply {
+        tree = YamlTree(treeModel).apply {
             cellRenderer = YamlTreeCellRenderer()
             isRootVisible = false
             showsRootHandles = true

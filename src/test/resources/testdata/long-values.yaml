@@ -1,0 +1,7 @@
+info:
+  title: Short
+  description: This description is deliberately long so that it cannot fit in a narrow tree and must be cut with an ellipsis.
+  summary: "<b>bold & co</b>"
+notes: |
+  first line
+  second line

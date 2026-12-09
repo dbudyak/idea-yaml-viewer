@@ -4,6 +4,7 @@ import com.intellij.ui.JBColor
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.tree.TreeUtil
 import java.awt.*
 import javax.swing.*
 import javax.swing.tree.TreeCellRenderer
@@ -11,6 +12,9 @@ import javax.swing.tree.TreeCellRenderer
 class YamlTreeCellRenderer : TreeCellRenderer {
 
     companion object {
+        /** Client property on a value component whose shown text differs from the full value (a String). */
+        const val FULL_VALUE_KEY = "yamlviewer.fullValue"
+
         private val KEY_ATTRIBUTES = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor.namedColor("YAML.key", JBColor(0x0033B3, 0x6897BB)))
         private val VALUE_ATTRIBUTES = SimpleTextAttributes(SimpleTextAttributes.STYLE_PLAIN, JBColor.namedColor("YAML.value", JBColor(0x067D17, 0x6A8759)))
         private val BOLD_ATTRIBUTES = SimpleTextAttributes(SimpleTextAttributes.STYLE_BOLD, null)
@@ -39,9 +43,45 @@ class YamlTreeCellRenderer : TreeCellRenderer {
 
         return when (node.nodeType) {
             YamlNodeType.SECTION -> renderSection(node, expanded)
-            YamlNodeType.LEAF_GROUP -> renderLeafGroup(node)
+            YamlNodeType.LEAF_GROUP -> renderLeafGroup(node, availableWidth(tree, row))
             YamlNodeType.SEQUENCE -> renderSequence(node, expanded)
-            YamlNodeType.SCALAR -> renderScalar(node)
+            YamlNodeType.SCALAR -> renderScalar(node, availableWidth(tree, row))
+        }
+    }
+
+    /** Used only to measure candidate value texts exactly as a value component would lay them out. */
+    private val measurer = SimpleColoredComponent()
+
+    /** Width the cell may take without going past the tree's right edge; unbounded while the tree has no size yet. */
+    private fun availableWidth(tree: JTree, row: Int): Int {
+        if (tree.width <= 0 || row < 0) return Int.MAX_VALUE
+        val x = TreeUtil.getNodeRowX(tree, row)
+        if (x < 0) {
+            (tree as? YamlTree)?.requestRemeasure()
+            return Int.MAX_VALUE
+        }
+        return tree.width - x - tree.insets.right
+    }
+
+    /** Space left for the value in a FlowLayout [row] once its gaps, insets and [others] are placed. */
+    private fun valueBudget(available: Int, row: JPanel, others: List<Component>): Int {
+        if (available == Int.MAX_VALUE) return Int.MAX_VALUE
+        val layout = row.layout as FlowLayout
+        val insets = row.insets
+        val componentCount = others.size + 1
+        val fixed = insets.left + insets.right + layout.hgap * (componentCount + 1) + others.sumOf { it.preferredSize.width }
+        return available - fixed
+    }
+
+    private fun valueComponent(value: String, budget: Int): SimpleColoredComponent {
+        val shown = ValueText.fitToWidth(ValueText.singleLine(value), budget) { text ->
+            measurer.clear()
+            measurer.append(text, VALUE_ATTRIBUTES)
+            measurer.preferredSize.width
+        }
+        return SimpleColoredComponent().apply {
+            append(shown, VALUE_ATTRIBUTES)
+            if (shown != value) putClientProperty(FULL_VALUE_KEY, value)
         }
     }
 
@@ -55,7 +95,7 @@ class YamlTreeCellRenderer : TreeCellRenderer {
         return component
     }
 
-    private fun renderLeafGroup(node: YamlViewerTreeNode): Component {
+    private fun renderLeafGroup(node: YamlViewerTreeNode, available: Int): Component {
         val panel = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
@@ -78,14 +118,11 @@ class YamlTreeCellRenderer : TreeCellRenderer {
 
             val keyLabel = SimpleColoredComponent()
             keyLabel.append(entry.key, KEY_ATTRIBUTES)
+            val badge = createBadge(entry.scalarType)
+
             row.add(keyLabel)
-
-            val valueLabel = SimpleColoredComponent()
-            val displayValue = if (entry.value.length > 60) entry.value.take(60) + "..." else entry.value
-            valueLabel.append(displayValue, VALUE_ATTRIBUTES)
-            row.add(valueLabel)
-
-            row.add(createBadge(entry.scalarType))
+            row.add(valueComponent(entry.value, valueBudget(available, row, listOf(keyLabel, badge))))
+            row.add(badge)
 
             panel.add(row)
         }
@@ -103,25 +140,17 @@ class YamlTreeCellRenderer : TreeCellRenderer {
         return component
     }
 
-    private fun renderScalar(node: YamlViewerTreeNode): Component {
+    private fun renderScalar(node: YamlViewerTreeNode, available: Int): Component {
         val panel = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
             isOpaque = false
         }
 
-        if (node.key != null) {
-            val keyLabel = SimpleColoredComponent()
-            keyLabel.append(node.key, KEY_ATTRIBUTES)
-            panel.add(keyLabel)
-        }
+        val keyLabel = node.key?.let { key -> SimpleColoredComponent().apply { append(key, KEY_ATTRIBUTES) } }
+        val badge = node.scalarType?.let { createBadge(it) }
 
-        val valueLabel = SimpleColoredComponent()
-        val displayValue = node.value ?: ""
-        valueLabel.append(if (displayValue.length > 60) displayValue.take(60) + "..." else displayValue, VALUE_ATTRIBUTES)
-        panel.add(valueLabel)
-
-        if (node.scalarType != null) {
-            panel.add(createBadge(node.scalarType))
-        }
+        keyLabel?.let { panel.add(it) }
+        panel.add(valueComponent(node.value ?: "", valueBudget(available, panel, listOfNotNull(keyLabel, badge))))
+        badge?.let { panel.add(it) }
 
         return panel
     }

@@ -5,12 +5,35 @@ object ValueText {
     const val ELLIPSIS = "…"
     const val LINE_BREAK_MARK = " ⏎ "
     const val MAX_TOOLTIP_CHARS = 5000
+    /** Tooltip lines after wrapping, including the "… (N more lines)" line, so it stays on screen. */
+    const val MAX_TOOLTIP_LINES = 40
 
     private val LINE_BREAK = Regex("\r\n|\r|\n")
 
     /** One-line form of [value]: trailing line breaks dropped, inner ones shown as [LINE_BREAK_MARK]. */
     fun singleLine(value: String): String =
         value.trimEnd('\r', '\n').replace(LINE_BREAK, LINE_BREAK_MARK)
+
+    /**
+     * Text for a value in a tree row: [singleLine] form cut to [maxWidth] with [fitToWidth].
+     * Only a prefix of [maxWidth] + 1 characters is looked at (every glyph is at least 1px wide), so the
+     * cost does not grow with the length of the value. [Int.MAX_VALUE] means the width is not known yet.
+     */
+    fun rowText(value: String, maxWidth: Int, measure: (String) -> Int): String {
+        if (maxWidth == Int.MAX_VALUE) return singleLine(value)
+        if (maxWidth <= 0) return ELLIPSIS
+        val limit = maxWidth + 1
+        // A prefix this long cannot fit, so fitToWidth always ends it with an ellipsis.
+        val line = if (value.length <= limit) singleLine(value) else value.substring(0, limit).replace(LINE_BREAK, LINE_BREAK_MARK)
+        return fitToWidth(line, maxWidth, measure)
+    }
+
+    /** True when [shown] (from [rowText]) is all of [value], ignoring trailing line breaks that rows never show. */
+    fun showsInFull(shown: String, value: String): Boolean {
+        var end = value.length
+        while (end > 0 && (value[end - 1] == '\n' || value[end - 1] == '\r')) end--
+        return shown.length == end && value.regionMatches(0, shown, 0, end)
+    }
 
     /**
      * [text] if it fits in [maxWidth] according to [measure]; otherwise the longest prefix that fits
@@ -37,7 +60,7 @@ object ValueText {
     }
 
     /**
-     * HTML tooltip for [value]: capped at [MAX_TOOLTIP_CHARS], line breaks kept, lines wrapped so none is
+     * HTML tooltip for [value]: capped at [MAX_TOOLTIP_CHARS] and [MAX_TOOLTIP_LINES], line breaks kept, lines wrapped so none is
      * wider than [maxLineWidth] according to [measure] (at spaces, or between characters inside long runs
      * such as base64), escaped, spaces kept as non-breaking so indentation survives and HTML does not re-wrap.
      */
@@ -48,10 +71,15 @@ object ValueText {
         } else {
             value
         }
-        val body = capped.trimEnd('\r', '\n')
+        val lines = capped.trimEnd('\r', '\n')
             .split(LINE_BREAK)
             .flatMap { wrapLine(it, maxLineWidth, measure) }
-            .joinToString("<br>") { escapeHtml(it).replace(" ", "&nbsp;") }
+        val shown = if (lines.size > MAX_TOOLTIP_LINES) {
+            lines.take(MAX_TOOLTIP_LINES - 1) + "$ELLIPSIS (${lines.size - (MAX_TOOLTIP_LINES - 1)} more lines)"
+        } else {
+            lines
+        }
+        val body = shown.joinToString("<br>") { escapeHtml(it).replace(" ", "&nbsp;") }
         return "<html><body>$body</body></html>"
     }
 

@@ -33,7 +33,7 @@
         <ul>
             <li>Long values are cut at the panel width instead of after 60 characters</li>
             <li>Hover a cut or multi-line value to see the full text, line breaks included</li>
-            <li>Verified on IntelliJ IDEA 2024.1 through 2026.3; build toolchain updated</li>
+            <li>Binary compatibility checked with Plugin Verifier on IntelliJ IDEA 2024.1, 2024.3, 2025.1, 2025.2, 2025.3, 2026.1, 2026.2 and 2026.3; build toolchain updated</li>
         </ul>
         <h3>0.1.2</h3>
         <ul>

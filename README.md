@@ -33,7 +33,7 @@ After restart, open any `.yaml` or `.yml` file — a "YAML Viewer" tab appears n
 
 ## Compatibility
 
-- IntelliJ IDEA 2024.1 (build 241) and newer, verified up to 2026.3 — Community, Ultimate and the unified IntelliJ IDEA distribution (2025.3+).
+- IntelliJ IDEA 2024.1 (build 241) and newer — Community, Ultimate and the unified IntelliJ IDEA distribution (2025.3+). Binary compatibility is checked with Plugin Verifier against 2024.1, 2024.3, 2025.1, 2025.2 (Community) and 2025.3, 2026.1, 2026.2, 2026.3.
 - Requires the bundled YAML plugin (enabled by default).
 
 ## Build from source

@@ -99,4 +99,52 @@ class ValueTextTest {
         assertTrue(html.contains("x".repeat(5000) + "…&nbsp;(1234&nbsp;more&nbsp;characters)"))
         assertFalse(html.contains("x".repeat(5001)))
     }
+
+    @Test
+    fun `tooltipHtml caps number of lines`() {
+        val html = ValueText.tooltipHtml((1..100).joinToString("\n") { "l$it" }, wide, tenPx)
+        assertTrue(html, html.contains("l39<br>…&nbsp;(61&nbsp;more&nbsp;lines)</body>"))
+        assertFalse(html, html.contains("l40"))
+        assertEquals(ValueText.MAX_TOOLTIP_LINES, html.split("<br>").size)
+    }
+
+    @Test
+    fun `tooltipHtml line cap counts wrapped lines`() {
+        // 1000 chars, 4 per line = 250 lines -> 39 shown + "211 more lines"
+        val html = ValueText.tooltipHtml("x".repeat(1000), 40, tenPx)
+        assertTrue(html, html.endsWith("xxxx<br>…&nbsp;(211&nbsp;more&nbsp;lines)</body></html>"))
+    }
+
+    @Test
+    fun `rowText with unknown width is the single line form`() =
+        assertEquals("a ⏎ b", ValueText.rowText("a\nb\n", Int.MAX_VALUE, tenPx))
+
+    @Test
+    fun `rowText cuts huge value with ellipsis`() =
+        assertEquals("x".repeat(9) + "…", ValueText.rowText("x".repeat(100_000), 100, tenPx))
+
+    @Test
+    fun `rowText measures only a bounded prefix of huge values`() {
+        var longest = 0
+        val recording: (String) -> Int = { longest = maxOf(longest, it.length); it.length * 10 }
+        ValueText.rowText("x".repeat(100_000), 100, recording)
+        assertTrue("measured a string of $longest chars", longest <= 3 * 101 + 1)
+    }
+
+    @Test
+    fun `rowText marks line break inside measured prefix of huge value`() =
+        assertEquals("ab ⏎ …", ValueText.rowText("ab\n" + "c".repeat(1000), 60, tenPx))
+
+    @Test
+    fun `showsInFull when shown equals value`() = assertTrue(ValueText.showsInFull("abc", "abc"))
+
+    @Test
+    fun `showsInFull ignores trailing line break of block scalar`() =
+        assertTrue(ValueText.showsInFull("short text", "short text\n"))
+
+    @Test
+    fun `showsInFull is false for marked inner line breaks`() = assertFalse(ValueText.showsInFull("a ⏎ b", "a\nb"))
+
+    @Test
+    fun `showsInFull is false for cut value`() = assertFalse(ValueText.showsInFull("ab…", "abcd"))
 }

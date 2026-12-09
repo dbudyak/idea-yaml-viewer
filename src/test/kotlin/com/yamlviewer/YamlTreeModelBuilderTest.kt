@@ -126,7 +126,11 @@ class YamlTreeModelBuilderTest : BasePlatformTestCase() {
         val notes = findChild(doc, "notes")
         assertNotNull(notes)
         assertEquals(YamlNodeType.SCALAR, notes!!.nodeType)
-        assertEquals("first line\nsecond line\n", notes.value)
+        // The YAML PSI keeps a block scalar's final line break only when it is the last value in the file.
+        assertEquals("first line\nsecond line", notes.value)
+        val folded = findChild(doc, "folded")
+        assertNotNull(folded)
+        assertEquals("short text\n", folded!!.value)
     }
 
     private fun findChild(parent: YamlViewerTreeNode, key: String): YamlViewerTreeNode? {

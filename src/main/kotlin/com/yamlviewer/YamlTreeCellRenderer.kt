@@ -4,6 +4,7 @@ import com.intellij.ui.JBColor
 import com.intellij.ui.SimpleColoredComponent
 import com.intellij.ui.SimpleTextAttributes
 import com.intellij.util.ui.JBUI
+import com.intellij.util.ui.StartupUiUtil
 import com.intellij.util.ui.tree.TreeUtil
 import java.awt.*
 import javax.swing.*
@@ -49,8 +50,8 @@ class YamlTreeCellRenderer : TreeCellRenderer {
         }
     }
 
-    /** Used only to measure candidate value texts exactly as a value component would lay them out. */
-    private val measurer = SimpleColoredComponent()
+    /** Empty value component: its preferred width is the padding and border every value component adds. */
+    private val emptyValue = SimpleColoredComponent()
 
     /** Width the cell may take without going past the tree's right edge; unbounded while the tree has no size yet. */
     private fun availableWidth(tree: JTree, row: Int): Int {
@@ -74,15 +75,16 @@ class YamlTreeCellRenderer : TreeCellRenderer {
     }
 
     private fun valueComponent(value: String, budget: Int): SimpleColoredComponent {
-        val shown = ValueText.fitToWidth(ValueText.singleLine(value), budget) { text ->
-            measurer.clear()
-            measurer.append(text, VALUE_ATTRIBUTES)
-            measurer.preferredSize.width
-        }
-        return SimpleColoredComponent().apply {
-            append(shown, VALUE_ATTRIBUTES)
-            if (shown != value) putClientProperty(FULL_VALUE_KEY, value)
-        }
+        val component = SimpleColoredComponent()
+        // Plain FontMetrics rather than the component's own measuring, which goes through an IDE-wide
+        // width cache keyed by text that every candidate cut would fill and evict.
+        // Same font SimpleColoredComponent paints with (getBaseFont): its own, else the label font.
+        val metrics = component.getFontMetrics(component.font ?: StartupUiUtil.labelFont)
+        val padding = emptyValue.preferredSize.width
+        val shown = ValueText.rowText(value, budget) { padding + metrics.stringWidth(it) }
+        component.append(shown, VALUE_ATTRIBUTES)
+        if (!ValueText.showsInFull(shown, value)) component.putClientProperty(FULL_VALUE_KEY, value)
+        return component
     }
 
     private fun renderSection(node: YamlViewerTreeNode, expanded: Boolean): Component {

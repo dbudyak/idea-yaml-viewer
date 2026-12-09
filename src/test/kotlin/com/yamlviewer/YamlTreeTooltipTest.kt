@@ -124,10 +124,17 @@ class YamlTreeTooltipTest : BasePlatformTestCase() {
     }
 
     fun `test row never wider than tree`() {
-        val tree = buildTree(300)
-        for (row in 0 until tree.rowCount) {
-            val bounds = tree.getRowBounds(row)
-            assertTrue("row $row ends at ${bounds.maxX}", bounds.maxX <= tree.width)
+        for (width in listOf(260, 300, 333, 420)) {
+            val tree = buildTree(width)
+            for (row in 0 until tree.rowCount) {
+                val bounds = tree.getRowBounds(row)
+                assertTrue("width $width: row $row ends at ${bounds.maxX}", bounds.maxX <= tree.width)
+            }
         }
+    }
+
+    fun `test single-line folded scalar has no tooltip`() {
+        val tree = buildTree(2000)
+        assertNull(tooltipAt(tree, valuePoint(tree, "folded")))
     }
 }
